@@ -11,7 +11,7 @@
 | 3 | RAG 기초 (LangChain) | 완료 | [#8](https://github.com/SoleMin/Study-service_basic/pull/8) |
 | 4 | RAG 고도화 + `/ask` API (발표) | 완료 | [#13](https://github.com/SoleMin/Study-service_basic/pull/13) |
 | 5 | Kubernetes 기초 (kind) | 완료 | [#16](https://github.com/SoleMin/Study-service_basic/pull/16) |
-| 6 | RAG 앱 k8s 배포 (ConfigMap·Secret·PVC·Job) | 완료 | 예정 |
+| 6 | RAG 앱 k8s 배포 (ConfigMap·Secret·PVC·Job) | 완료 | [#21](https://github.com/SoleMin/Study-service_basic/pull/21) |
 | 7 | 팀 프로젝트 통합 · 데모데이 | 예정 | — |
 
 ---

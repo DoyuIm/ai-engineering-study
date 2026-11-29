@@ -24,7 +24,7 @@
 | 3 | RAG 기초 (LangChain) | ✅ |
 | 4 | RAG 고도화 + `/ask` API | ✅ |
 | 5 | Kubernetes 기초 (kind) | ✅ |
-| 6 | RAG 앱 k8s 배포 | ⬜ |
+| 6 | RAG 앱 k8s 배포 | ✅ |
 | 7 | 팀 프로젝트 통합 · 데모데이 | ⬜ |
 
 ## 주차별 결과물
@@ -36,6 +36,7 @@
 | 3 | `week3/` | 팀 위키 RAG: bge-m3 + Chroma + Claude, 출처 반환, 질문 20개로 Recall@5·MRR@5 채점 | 완료 |
 | 4 | `week4/` | BM25·하이브리드(RRF)·리랭커 8가지 비교, FastAPI `/ask` + Docker, 평가 데이터 누수 발견 | 완료 |
 | 5 | `week5/` | kind 3노드 클러스터, nginx·2주차 FastAPI+Redis 배포, 자가 복구·스케일, 일부러 고장 내기, 무중단 롤링 업데이트 | 완료 |
+| 6 | `week6/` | `/ask`를 kind에 배포: ConfigMap·Secret·PVC, 바뀐 청크만 임베딩하는 재적재 Job, startup·liveness·readiness probe, Redis 캐시, k8s 질문 5개 | 완료 |
 
 ### 직접 잰 숫자
 
@@ -50,6 +51,9 @@
 | 평가 질문이 든 페이지를 검색에서 뺐을 때 | BM25 MRR 0.688 → **0.783** | [week4-notes](wiki/raw/week4-notes.md) |
 | Docker 서버 시작 (임베딩 색인 저장) | 2시간 넘게 → **91초** | [week4-notes](wiki/raw/week4-notes.md) |
 | 롤링 업데이트 중 요청 실패 | probe 없음 1/60 → readiness+preStop **0/80** | [week5-notes](wiki/raw/week5-notes.md) |
+| 위키 재적재 Job (청크 187개, CPU) | 처음 16분 → 변화 없으면 **22초**, 페이지 1개 추가 43초 | [week6-notes](wiki/raw/week6-notes.md) |
+| API Pod 재시작 (모델·색인은 PVC) | **21초** 만에 Ready | [week6-notes](wiki/raw/week6-notes.md) |
+| 리랭커를 CPU 노드에서 | 검색만 질문당 24~36초 (맥 GPU 3.2초) | [week6-notes](wiki/raw/week6-notes.md) |
 
 ## 위키 페이지
 
@@ -58,8 +62,9 @@
 | 1 | [image-vs-container](wiki/pages/image-vs-container.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/image-vs-container_doyu.md) |
 | 2 | [async-fastapi](wiki/pages/async-fastapi.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/async-fastapi_doyu.md) |
 | 3 | [rag-pipeline](wiki/pages/rag-pipeline.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/rag-pipeline_doyu.md) |
-| 4 | [hybrid-search-reranker](wiki/pages/hybrid-search-reranker.md) | 🔄 리뷰 대기 ([PR #20](https://github.com/SoleMin/Study-service_basic/pull/20)) |
+| 4 | [hybrid-search-reranker](wiki/pages/hybrid-search-reranker.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/hybrid-search-reranker_doyu.md) |
 | 5 | [k8s-pod-deployment-service](wiki/pages/k8s-pod-deployment-service.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/k8s-pod-deployment-service_doyu.md) |
+| 6 | [k8s-configmap-secret-pvc](wiki/pages/k8s-configmap-secret-pvc.md) | 🔄 리뷰 대기 |
 
 ## 실행해 보기
 
@@ -88,6 +93,15 @@ kind create cluster --config week5/kind-config.yaml
 docker build -t doyu-week2-api:1.0 week2 && kind load docker-image doyu-week2-api:1.0 --name study
 kubectl apply -f week5/k8s/00-namespace.yaml -f week5/k8s/
 kubectl -n study port-forward svc/api 8000:8000
+
+# 6주차: RAG /ask를 k8s로 (자세한 순서는 wiki/raw/week6-notes.md)
+docker build -t doyu-week6-rag:1.0 week6 && kind load docker-image doyu-week6-rag:1.0 --name study
+kubectl apply -f week6/k8s/00-namespace.yaml -f week6/k8s/configmap.yaml -f week6/k8s/pvc.yaml -f week6/k8s/redis.yaml
+kubectl -n rag create secret generic rag-secret --from-env-file=week6/.env
+kubectl -n rag create configmap wiki-docs --from-file=../Study-service_basic/team/wiki --dry-run=client -o yaml | kubectl apply --server-side -f -
+kubectl apply -f week6/k8s/reindex-job.yaml     # 위키 → 색인 (처음 16분, 다음부턴 바뀐 것만)
+kubectl apply -f week6/k8s/rag-api.yaml
+kubectl -n rag port-forward svc/rag-api 8000:8000
 ```
 
 ## 폴더 구조
@@ -99,6 +113,7 @@ kubectl -n study port-forward svc/api 8000:8000
 ├── week3/          RAG (rag.py), 채점 (evaluate.py), 질문셋 (questions.jsonl)
 ├── week4/          검색기 (hybrid.py), 비교 (compare.py), /ask 서버 (app/), Dockerfile
 ├── week5/          kind 설정, k8s/ 매니페스트 (nginx, redis, api), k8s/broken/ 고장 예시
+├── week6/          재적재 (reindex.py), /ask 서버 (app/), k8s/ (ConfigMap, Secret 예시, PVC, Job, API, Redis)
 └── wiki/
     ├── raw/        실습 메모, 에러 로그, 참고 링크
     └── pages/      개념 정리 (한 줄 정의 / 왜 필요한가 / 최소 예제 / 막힌 점 / 출처)

@@ -11,7 +11,7 @@
 | 3 | RAG 기초 (LangChain) | 완료 | [#8](https://github.com/SoleMin/Study-service_basic/pull/8) |
 | 4 | RAG 고도화 + `/ask` API (발표) | 완료 | [#13](https://github.com/SoleMin/Study-service_basic/pull/13) |
 | 5 | Kubernetes 기초 (kind) | 완료 | [#16](https://github.com/SoleMin/Study-service_basic/pull/16) |
-| 6 | RAG 앱 k8s 배포 | 예정 | — |
+| 6 | RAG 앱 k8s 배포 (ConfigMap·Secret·PVC·Job) | 완료 | 예정 |
 | 7 | 팀 프로젝트 통합 · 데모데이 | 예정 | — |
 
 ---
@@ -154,9 +154,35 @@
 
 ---
 
-## 6주차 · RAG 앱 k8s 배포 (예정)
-- 4주차 `/ask`를 ConfigMap(설정), Secret(API 키), PVC(임베딩 색인·모델 캐시)로 kind에 배포
-- readiness/liveness probe(`/health`), 위키 재적재 Job
-- 4주차에 확인한 대로 kind 노드도 GPU가 없으니 색인은 PVC로 유지해야 함
+## 6주차 · RAG 앱 k8s 배포
+
+**한 것** · 코드·매니페스트 [`week6/`](week6/) · 메모 [week6-notes](wiki/raw/week6-notes.md) · 위키 [k8s-configmap-secret-pvc](wiki/pages/k8s-configmap-secret-pvc.md)
+- 4주차 `/ask`를 kind에 배포: 설정은 ConfigMap, API 키는 Secret, 모델(4.3GB)과 Chroma 색인은 PVC
+- 위키 재적재 Job (`reindex.py`): 청크 ID와 내용 해시를 비교해 바뀐 청크만 임베딩
+- probe 세 가지: startup(모델 올리는 동안 기다리기), liveness `/health`, readiness `/ready`(색인 준비 여부)
+- 선택 과제: 2주차 Redis를 RAG 답변 캐시로
+- 질문셋에 k8s 질문 5개 추가 (q26~q30)
+
+**재 본 숫자**
+| 실험 | 결과 |
+| --- | --- |
+| 첫 reindex Job (모델 받기 + 청크 187개 CPU 임베딩) | 16분 26초 |
+| reindex, 위키 변화 없음 / 페이지 1개 추가 | **22초** / 43초 (10개만 임베딩) |
+| API Pod 삭제 → 새 Pod Ready (모델은 PVC에서) | **21초** |
+| `/ask` 첫 호출 → 같은 질문 (Redis) | 3,754ms → **1ms** |
+| ConfigMap으로 리랭커 켜기 (CPU 노드) | 검색만 질문당 24~36초 → vector로 되돌림 |
+| 앱 프로세스를 얼렸을 때 liveness | 63초 뒤 재시작, 81초 뒤 다시 Ready |
+| 질문 30개 기준선 (vector) | Recall@5 0.967, MRR@5 0.741 |
+
+**배운 것**
+- 이미지는 하나로 두고 ConfigMap, Secret, PVC만 바꿔서 같은 앱을 다르게 돌린다. 단, 환경변수는 Pod가 뜰 때 읽히니 바꾼 뒤 `rollout restart`가 필요하다.
+- liveness("살아 있나")와 readiness("요청 받을 준비가 됐나")는 다른 질문이다. 하나로 두면 색인이 없을 때 Pod가 계속 재시작된다.
+- Secret은 base64일 뿐 암호화가 아니다.
+
+**막힌 점**
+- 끝난 Job이 남아 있으면 `apply`해도 `unchanged`로 다시 안 돈다 → `ttlSecondsAfterFinished: 60`
+- PVC가 계속 `Pending` → `WaitForFirstConsumer`라 Pod가 생겨야 Bound. local-path라 그 PVC를 쓰는 Pod는 모두 같은 노드로
+- 색인을 다시 채워도 API와 Redis 캐시는 옛 내용 그대로 → `rollout restart`와 `FLUSHALL`
+- Docker 메모리 8GB라 Pod 2개를 동시에 못 띄워 `maxSurge: 0` (업데이트 중 20초 중단)
 
 ## 7주차 · 팀 프로젝트 통합 (예정)

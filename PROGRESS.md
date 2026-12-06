@@ -12,7 +12,7 @@
 | 4 | RAG 고도화 + `/ask` API (발표) | 완료 | [#13](https://github.com/SoleMin/Study-service_basic/pull/13) |
 | 5 | Kubernetes 기초 (kind) | 완료 | [#16](https://github.com/SoleMin/Study-service_basic/pull/16) |
 | 6 | RAG 앱 k8s 배포 (ConfigMap·Secret·PVC·Job) | 완료 | [#21](https://github.com/SoleMin/Study-service_basic/pull/21) |
-| 7 | 팀 프로젝트 통합 · 데모데이 | 예정 | — |
+| 7 | 최종 RAG API (팀 프로젝트 대신 혼자 통합) · 회고 | 완료 | 예정 |
 
 ---
 
@@ -185,4 +185,30 @@
 - 색인을 다시 채워도 API와 Redis 캐시는 옛 내용 그대로 → `rollout restart`와 `FLUSHALL`
 - Docker 메모리 8GB라 Pod 2개를 동시에 못 띄워 `maxSurge: 0` (업데이트 중 20초 중단)
 
-## 7주차 · 팀 프로젝트 통합 (예정)
+## 7주차 · 최종 RAG API + 회고
+
+팀 프로젝트는 하지 않고 각자 진행해서, 1~6주차 결과를 혼자 하나의 RAG API로 합쳤어요.
+
+**한 것** · 코드 [`week7/`](week7/) (구조도는 [week7/README.md](week7/README.md)) · 메모 [week7-notes](wiki/raw/week7-notes.md) · 회고 [7-week-retrospective](wiki/pages/7-week-retrospective.md)
+- `POST /search`(검색만)로 클러스터 안 API를 질문 30개로 채점하는 `eval_api.py`
+- 요청 로그(질문, 청크 ID, 응답 시간), 색인 버전을 캐시 키에 넣어 재적재 뒤 옛 답을 자동으로 안 쓰게
+- 레플리카 2개 + `maxSurge 1, maxUnavailable 0`
+- 남은 위키 페이지(6주차, 회고)를 팀 위키로
+
+**재 본 숫자**
+| 실험 | 결과 |
+| --- | --- |
+| 기준선 vector (클러스터 안, 질문 30개) | Recall@5 0.933, MRR@5 0.734 |
+| **hybrid + 평가 질문 페이지 제외 (최종)** | **Recall@5 1.000, MRR@5 0.800** (+0.066, 약 2문제) |
+| 페이지 하나 빼고 재적재 | 16초 (임베딩 0개) |
+| 요청 240개 보내는 중 API Pod 하나 삭제 | **240개 모두 성공** |
+| 첫 재적재 (다시 만든 클러스터) | 31분 37초 (6주차의 두 배, 맥 절전 의심) |
+
+**배운 것**
+- 검색 방식 바꾸기, 데이터 고치기, Pod 교체가 모두 이미지 재빌드 없이 ConfigMap과 Job으로 된다. 6주차에 나눠 둔 구조가 7주차에 값을 했다.
+- `port-forward`는 Pod 하나에만 붙는다. 부하 분산은 클러스터 안에서 Service 이름으로 불러야 보인다.
+
+**막힌 점**
+- 메모리 request를 6주차 값(3Gi)으로 두면 업데이트 중 Pod 3개의 request 합(9Gi)이 노드 할당량(7.7GB)을 넘는다고 계산 → 실제 사용량(1.4GB)에 맞춰 1500Mi로 미리 줄임 (Pending을 직접 보진 않음)
+- 첫 재적재 중 `kubectl wait`이 `client connection lost`로 끊김 → 맥 절전. 오래 걸리는 작업은 `caffeinate`와 함께
+

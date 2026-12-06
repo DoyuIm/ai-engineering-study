@@ -67,8 +67,8 @@
 | 3 | [rag-pipeline](wiki/pages/rag-pipeline.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/rag-pipeline_doyu.md) |
 | 4 | [hybrid-search-reranker](wiki/pages/hybrid-search-reranker.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/hybrid-search-reranker_doyu.md) |
 | 5 | [k8s-pod-deployment-service](wiki/pages/k8s-pod-deployment-service.md) | ✅ [반영됨](https://github.com/SoleMin/Study-service_basic/blob/main/team/wiki/k8s-pod-deployment-service_doyu.md) |
-| 6 | [k8s-configmap-secret-pvc](wiki/pages/k8s-configmap-secret-pvc.md) | 🔄 리뷰 대기 |
-| 7 | [7-week-retrospective](wiki/pages/7-week-retrospective.md) | 🔄 리뷰 대기 |
+| 6 | [k8s-configmap-secret-pvc](wiki/pages/k8s-configmap-secret-pvc.md) | 🔄 리뷰 대기 ([PR #24](https://github.com/SoleMin/Study-service_basic/pull/24)) |
+| 7 | [7-week-retrospective](wiki/pages/7-week-retrospective.md) | 🔄 리뷰 대기 ([PR #24](https://github.com/SoleMin/Study-service_basic/pull/24)) |
 
 ## 실행해 보기
 
